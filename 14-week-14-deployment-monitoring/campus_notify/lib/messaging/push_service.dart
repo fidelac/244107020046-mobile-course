@@ -2,6 +2,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'route_parser.dart';
+
 import '../firebase_options.dart';
 
 // Plugin untuk menampilkan notifikasi lokal.
@@ -56,9 +58,9 @@ Future<void> initLocalNotifications({
   await _local.initialize(
     settings: initializationSettings,
     onDidReceiveNotificationResponse: (response) {
-      final route = response.payload;
+      final route = routeFromMessage({'route': response.payload});
 
-      if (route != null && route.isNotEmpty) {
+      if (route.isNotEmpty) {
         if (_onNotificationTap != null) {
           _onNotificationTap!(route);
         } else {
@@ -90,7 +92,7 @@ void listenForeground(void Function(String route) go) {
 
   // Pesan diterima saat aplikasi sedang terbuka.
   FirebaseMessaging.onMessage.listen((message) async {
-    final route = message.data['route'] as String? ?? '/';
+    final route = routeFromMessage(message.data);
 
     const androidDetails = AndroidNotificationDetails(
       'pengumuman',
@@ -112,10 +114,12 @@ void listenForeground(void Function(String route) go) {
 
   // Pengguna mengeklik notifikasi FCM saat aplikasi di background.
   FirebaseMessaging.onMessageOpenedApp.listen((message) {
-    final route = message.data['route'] as String? ?? '/';
+    final route = routeFromMessage(message.data);
     go(route);
   });
 }
+
+/// Menangani aplikasi yang dibuka melalui notifikasi.
 
 /// Menangani aplikasi yang dibuka melalui notifikasi.
 Future<void> handleTerminated(void Function(String route) go) async {
@@ -123,8 +127,7 @@ Future<void> handleTerminated(void Function(String route) go) async {
   final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
 
   if (initialMessage != null) {
-    final route = initialMessage.data['route'] as String? ?? '/';
-
+    final route = routeFromMessage(initialMessage.data);
     go(route);
     return;
   }
@@ -136,7 +139,7 @@ Future<void> handleTerminated(void Function(String route) go) async {
     final payload = localDetails?.notificationResponse?.payload;
 
     if (payload != null && payload.isNotEmpty) {
-      go(payload);
+      go(routeFromMessage({'route': payload}));
       return;
     }
   }
@@ -145,7 +148,7 @@ Future<void> handleTerminated(void Function(String route) go) async {
   if (pendingDeepLink != null) {
     final route = pendingDeepLink!;
     pendingDeepLink = null;
-    go(route);
+    go(routeFromMessage({'route': route}));
   }
 }
 
